@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Controle de Acesso</title>
+<link rel="icon" id="favicon" href="data:,">
+<link rel="stylesheet" href="app.css?v=20261216k">
+</head>
+<body>
+
+<div id="telaLogin" class="login hide">
+  <form class="card" onsubmit="entrar(event)">
+    <div class="marca"><img id="loginLogo" class="hide" alt=""><h2 class="nome-sistema">Controle de Acesso</h2></div>
+    <label class="f">Usuário<input id="lUser" value="admin" autocomplete="username"></label>
+    <label class="f">Senha<input id="lPwd" type="password" autocomplete="current-password" autofocus></label>
+    <button class="pri" type="submit">Entrar</button>
+    <div id="lErro"></div>
+  </form>
+</div>
+
+<div id="telaApp" class="hide">
+  <header>
+    <div class="marca-topo"><img id="topoLogo" class="hide" alt=""><h1 class="nome-sistema">Controle de Acesso</h1></div>
+    <nav id="nav">
+      <button data-t="inicio" class="on">Início</button>
+      <button data-t="pessoas">Pessoas</button>
+      <button data-t="regras">Regras</button>
+      <button data-t="dispositivos">Dispositivos</button>
+      <button data-t="eventos">Eventos</button>
+      <button data-t="fila" class="so-operador">Sincronização</button>
+      <button data-t="operadores" class="so-admin">Operadores</button>
+      <button data-t="auditoria" class="so-admin">Auditoria</button>
+      <button data-t="aparencia" class="so-admin">Aparência</button>
+    </nav>
+    <span class="sp"></span>
+    <a class="link-monitor" href="monitor.html" target="_blank" title="Abrir o monitor em outra aba">Monitor ↗</a>
+    <span id="quem" class="quem"></span>
+    <button class="ghost" onclick="abrirTrocaSenha(false)" title="Trocar minha senha">Senha</button>
+    <button class="ghost" onclick="sair()">Sair</button>
+  </header>
+
+  <main>
+    <!-- INÍCIO -->
+    <section id="t-inicio">
+      <div class="stats" id="stats"></div>
+      <div class="card"><div class="row"><b>Últimos eventos</b><span class="sp"></span><button onclick="irPara('eventos')">Ver todos</button></div>
+        <table class="tb"><tbody id="tbInicioEv"></tbody></table></div>
+    </section>
+
+    <!-- PESSOAS -->
+    <section id="t-pessoas" class="hide">
+      <div class="row bar">
+        <input id="pBusca" class="busca" placeholder="Buscar por nome, ID, unidade, documento, placa, TAG ou cartão" oninput="debounce(carregarPessoas)">
+        <span class="sp"></span>
+        <button class="pri so-operador" onclick="editarPessoa()">+ Nova pessoa</button>
+      </div>
+      <div class="card"><table class="tb">
+        <thead><tr><th></th><th>Nome</th><th>ID</th><th>Unidade</th><th>Tipo</th><th>Regra</th><th>Validade</th><th></th></tr></thead>
+        <tbody id="tbPessoas"></tbody></table></div>
+    </section>
+
+    <!-- REGRAS -->
+    <section id="t-regras" class="hide">
+      <div class="row bar"><span class="mut">Cada regra vira um template no equipamento com o mesmo número. Pessoas sem regra usam o template 1 (24h).</span>
+        <span class="sp"></span><button class="pri so-admin" onclick="editarRegra()">+ Nova regra</button></div>
+      <div id="listaRegras"></div>
+    </section>
+
+    <!-- DISPOSITIVOS -->
+    <section id="t-dispositivos" class="hide">
+      <div class="row bar"><span class="sp"></span><button class="pri so-admin" onclick="editarDispositivo()">+ Novo dispositivo</button></div>
+      <div id="ipsDesc"></div>
+      <div id="listaDisp"></div>
+    </section>
+
+    <!-- EVENTOS -->
+    <section id="t-eventos" class="hide">
+      <div class="row bar">
+        <input id="eBusca" class="busca" placeholder="Buscar por nome, ID ou nº do cartão" oninput="debounce(carregarEventos)">
+        <select id="eTipo" class="filtro" onchange="carregarEventos()"><option value="">Todos os tipos</option></select>
+        <span class="sp"></span><span class="mut" id="eAuto">atualiza a cada 5 s</span>
+      </div>
+      <div class="card"><table class="tb">
+        <thead><tr><th>Data/hora</th><th>Pessoa</th><th>ID</th><th>Cartão</th><th>Evento</th><th>Dispositivo</th></tr></thead>
+        <tbody id="tbEventos"></tbody></table></div>
+    </section>
+
+    <!-- FILA -->
+    <section id="t-fila" class="hide">
+      <div class="row bar"><span class="mut">Alterações ficam aqui até serem gravadas em cada equipamento. Se um equipamento estiver desligado, o sistema tenta de novo sozinho.</span>
+        <span class="sp"></span><button onclick="reprocessarErros()">Reprocessar todos com erro</button></div>
+      <div class="card"><b>Pendentes e com erro</b><table class="tb">
+        <thead><tr><th>Dispositivo</th><th>Item</th><th>Status</th><th>Tentativas</th><th>Erro</th><th></th></tr></thead>
+        <tbody id="tbFila"></tbody></table></div>
+      <div class="card"><b>Concluídos recentemente</b><table class="tb">
+        <thead><tr><th>Dispositivo</th><th>Item</th><th>Concluído em</th></tr></thead>
+        <tbody id="tbFilaOk"></tbody></table></div>
+    </section>
+
+    <!-- OPERADORES -->
+    <section id="t-operadores" class="hide">
+      <div class="row bar"><span class="mut">Quem acessa o painel. <b>Administrador</b>: tudo. <b>Operador</b>: pessoas, abrir porta, eventos. <b>Portaria</b>: consulta pessoas/eventos e abre porta.</span>
+        <span class="sp"></span><button class="pri" onclick="editarOperador()">+ Novo operador</button></div>
+      <div class="card"><table class="tb">
+        <thead><tr><th>Nome</th><th>Login</th><th>Perfil</th><th>Último acesso</th><th></th></tr></thead>
+        <tbody id="tbOps"></tbody></table></div>
+    </section>
+
+    <!-- APARÊNCIA -->
+    <section id="t-aparencia" class="hide">
+      <div class="apar-grid">
+        <form class="card" onsubmit="salvarAparencia(event)">
+          <label class="f">Nome do sistema / empresa<input id="apNome" maxlength="40" required oninput="previaAparencia()"></label>
+          <div class="f" style="font-size:12px;color:var(--mut)">Logo (PNG, JPG ou WEBP, até 5 MB, de preferência com fundo transparente)</div>
+          <div class="logo-box">
+            <div class="prev"><img id="apLogoPrev" class="hide" alt=""><span id="apSemLogo" class="mut" style="color:var(--cab-mut)">sem logo</span></div>
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <label class="btn">Escolher imagem<input type="file" id="apLogo" accept="image/png,image/jpeg,image/webp" hidden onchange="escolheuLogo(this)"></label>
+              <button type="button" class="dang" id="apTirarLogo" onclick="removerLogo()">Remover logo</button>
+            </div>
+          </div>
+          <div class="cores">
+            <div class="cor">Cor principal (botões e destaques)
+              <div class="par"><input type="color" id="apPri" oninput="$('apPriTx').value=this.value;previaAparencia()">
+                <input type="text" id="apPriTx" maxlength="7" oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value)){$('apPri').value=this.value;previaAparencia()}"></div></div>
+            <div class="cor">Cor do cabeçalho e da tela de login
+              <div class="par"><input type="color" id="apCab" oninput="$('apCabTx').value=this.value;previaAparencia()">
+                <input type="text" id="apCabTx" maxlength="7" oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value)){$('apCab').value=this.value;previaAparencia()}"></div></div>
+          </div>
+          <div id="apMsg"></div>
+          <div class="row" style="margin-top:16px">
+            <button type="button" onclick="padraoAparencia()">Restaurar padrão</button><span class="sp"></span>
+            <button type="button" onclick="cancelarAparencia()">Desfazer</button>
+            <button class="pri" type="submit">Salvar</button>
+          </div>
+        </form>
+        <div>
+          <div class="mut" style="margin-bottom:6px">Pré-visualização (o painel todo já mostra as cores enquanto você escolhe; só fica valendo ao salvar)</div>
+          <div class="previa">
+            <div class="pc"><img id="apPrevLogo" class="hide" alt=""><b id="apPrevNome"></b><span class="ab on">Início</span><span class="ab">Pessoas</span><span class="ab">Eventos</span></div>
+            <div class="pb"><button class="pri" type="button">Botão principal</button><button type="button">Botão comum</button><span class="tag ok">liberado</span><span class="tag err">negado</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AUDITORIA -->
+    <section id="t-auditoria" class="hide">
+      <div class="row bar"><input id="aBusca" class="busca" placeholder="Buscar por operador, ação ou detalhe" oninput="debounce(carregarAuditoria)"></div>
+      <div class="card"><table class="tb">
+        <thead><tr><th>Data/hora</th><th>Operador</th><th>Ação</th><th>Detalhe</th><th>IP</th></tr></thead>
+        <tbody id="tbAud"></tbody></table></div>
+    </section>
+  </main>
+</div>
+
+<!-- DIALOG PESSOA -->
+<dialog id="dlgPessoa"><form method="dialog" onsubmit="salvarPessoa(event)">
+  <div class="dh" id="pTit">Pessoa</div>
+  <div class="abas-dlg" id="pAbas">
+    <button type="button" data-aba="dados" class="on">Dados</button>
+    <button type="button" data-aba="cartoes">Cartões <span class="cnt" id="pnCart"></span></button>
+    <button type="button" data-aba="veiculos">Veículos <span class="cnt" id="pnVeic"></span></button>
+    <button type="button" data-aba="acessos">Acessos <span class="cnt" id="pnAcess"></span></button>
+  </div>
+  <div class="db">
+    <div data-painel="dados">
+    <div class="pessoa-grid">
+      <div class="foto-box">
+        <img id="pFotoImg" alt="">
+        <div id="pFotoVazio" class="mut">sem foto</div>
+        <label class="btn">Escolher foto<input type="file" id="pFoto" accept="image/*" capture="user" onchange="escolheuFoto(this)" hidden></label>
+        <small class="mut">Rosto de frente, bem iluminado, sem óculos escuros.</small>
+      </div>
+      <div class="campos">
+        <label class="f">Nome*<input id="pNome" required maxlength="100"></label>
+        <div class="row">
+          <label class="f" style="flex:1">ID no equipamento<input id="pEmp" placeholder="automático" maxlength="32"></label>
+          <label class="f" style="flex:1">Documento<input id="pDoc"></label>
+        </div>
+        <div class="row">
+          <label class="f" style="flex:1">Unidade / setor<input id="pUni" placeholder="ex.: Bloco A 101"></label>
+          <label class="f" style="flex:1">Tipo<select id="pTipo">
+            <option value="morador">Morador</option><option value="funcionario">Funcionário</option>
+            <option value="prestador">Prestador</option><option value="visitante">Visitante</option></select></label>
+        </div>
+        <label class="f">Regra de horário<select id="pRegra"></select></label>
+        <div class="row">
+          <label class="f" style="flex:1">Válido a partir de<input id="pDe" type="datetime-local"></label>
+          <label class="f" style="flex:1">Válido até<input id="pAte" type="datetime-local"></label>
+        </div>
+        <label class="chk"><input type="checkbox" id="pAtivo" checked> Ativo (desmarcado = removido dos equipamentos)</label>
+      </div>
+    </div>
+    </div>
+
+    <div data-painel="cartoes" class="hide">
+      <p class="mut" style="margin-top:0">Cartões de acesso da pessoa. Quem não tem foto entra pelo cartão no leitor do facial.
+        Use o número que o leitor lê, normalmente o <b>número decimal impresso no cartão</b>.</p>
+      <div class="row so-operador">
+        <input id="cNum" class="inp" placeholder="Número do cartão" maxlength="32" style="flex:2">
+        <input id="cDesc" class="inp" placeholder="Descrição (opcional)" maxlength="60" style="flex:2">
+        <button type="button" onclick="addCartao()">Adicionar</button>
+      </div>
+      <table class="tb"><thead><tr><th>Número</th><th>Descrição</th><th></th></tr></thead><tbody id="tbCart"></tbody></table>
+    </div>
+
+    <div data-painel="veiculos" class="hide">
+      <p class="mut" style="margin-top:0">A TAG é enviada aos dispositivos marcados com <b>"Enviar TAGs de veículo"</b> (ex.: controlador da garagem).</p>
+      <div class="grade-veic so-operador">
+        <input id="vPlaca" class="inp" placeholder="Placa*" maxlength="8">
+        <input id="vMarca" class="inp" placeholder="Marca" maxlength="30">
+        <input id="vModelo" class="inp" placeholder="Modelo" maxlength="30">
+        <input id="vCor" class="inp" placeholder="Cor" maxlength="20" list="cores">
+        <input id="vTag" class="inp" placeholder="TAG" maxlength="32">
+        <button type="button" onclick="addVeiculo()">Adicionar</button>
+      </div>
+      <datalist id="cores"><option>Branco</option><option>Preto</option><option>Prata</option><option>Cinza</option><option>Vermelho</option><option>Azul</option><option>Verde</option><option>Amarelo</option><option>Marrom</option><option>Bege</option></datalist>
+      <table class="tb"><thead><tr><th>Placa</th><th>Marca / modelo</th><th>Cor</th><th>TAG</th><th></th></tr></thead><tbody id="tbVeic"></tbody></table>
+    </div>
+
+    <div data-painel="acessos" class="hide">
+      <p class="mut" style="margin-top:0">Em quais dispositivos esta pessoa tem acesso. Nos desmarcados ela é removida automaticamente.</p>
+      <label class="chk todos-disp"><input type="checkbox" id="aTodos" onchange="renderAcessos()">
+        <b>Todos os dispositivos</b>&nbsp;<span class="mut">(inclusive os que forem cadastrados depois)</span></label>
+      <div id="aLista" class="lista-disp"></div>
+    </div>
+    <div id="pSync"></div>
+    <div id="pMsg"></div>
+  </div>
+  <div class="df">
+    <button type="button" class="dang" id="pExcluir" onclick="excluirPessoa()">Excluir</button><span class="sp"></span>
+    <button type="button" onclick="dlgPessoa.close()">Cancelar</button><button class="pri" type="submit" id="pSalvar">Salvar</button>
+  </div>
+</form></dialog>
+
+<!-- DIALOG REGRA -->
+<dialog id="dlgRegra"><form method="dialog" onsubmit="salvarRegra(event)">
+  <div class="dh" id="rTit">Regra</div>
+  <div class="db">
+    <div class="row">
+      <label class="f" style="flex:3">Nome*<input id="rNome" required maxlength="32"></label>
+      <label class="f" style="flex:1">Nº no equipamento<input id="rNum" type="number" min="2" max="32" required></label>
+    </div>
+    <div class="row" style="margin:14px 0 4px"><b>Horários</b><span class="sp"></span>
+      <button type="button" onclick="presetRegra('24h')">24h</button>
+      <button type="button" onclick="presetRegra('copiar')">Copiar segunda p/ ter–sex</button>
+      <button type="button" class="dang" onclick="presetRegra('limpar')">Limpar</button></div>
+    <div id="rDias"></div>
+    <div id="rMsg"></div>
+  </div>
+  <div class="df">
+    <button type="button" class="dang" id="rExcluir" onclick="excluirRegra()">Excluir</button><span class="sp"></span>
+    <button type="button" onclick="dlgRegra.close()">Cancelar</button><button class="pri" type="submit">Salvar</button>
+  </div>
+</form></dialog>
+
+<!-- DIALOG DISPOSITIVO -->
+<dialog id="dlgDisp"><form method="dialog" onsubmit="salvarDispositivo(event)">
+  <div class="dh" id="dTit">Dispositivo</div>
+  <div class="db">
+    <label class="f">Nome*<input id="dNome" required placeholder="ex.: Portaria social"></label>
+    <div class="row">
+      <label class="f" style="flex:3">IP*<input id="dIp" required placeholder="192.168.1.50"></label>
+      <label class="f" style="flex:1">Porta<input id="dPorta" type="number" value="80"></label>
+    </div>
+    <div class="row">
+      <label class="f" style="flex:1">Usuário*<input id="dUser" value="admin" required></label>
+      <label class="f" style="flex:1">Senha<input id="dSenha" type="password" placeholder=""></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="dAtivo" checked> Ativo (recebe as sincronizações)</label>
+    <div class="row" style="gap:18px;margin-top:8px">
+      <label class="chk"><input type="checkbox" id="dCartoes" checked> Enviar cartões das pessoas</label>
+      <label class="chk"><input type="checkbox" id="dTags"> Enviar TAGs de veículo (garagem)</label>
+    </div>
+    <div class="tipos-ev">
+      <div class="row"><b>Eventos a registrar deste facial</b><span class="sp"></span>
+        <button type="button" onclick="marcarTipos(true)">Todos</button><button type="button" onclick="marcarTipos(false)">Nenhum</button></div>
+      <div id="dEventos" class="grade-chk"></div>
+      <small class="mut">Eventos de tipos desmarcados são descartados ao chegar (não ficam no histórico).</small>
+    </div>
+    <div id="dMsg"></div>
+  </div>
+  <div class="df">
+    <button type="button" class="dang" id="dExcluir" onclick="excluirDispositivo()">Excluir</button><span class="sp"></span>
+    <button type="button" onclick="dlgDisp.close()">Cancelar</button><button class="pri" type="submit">Salvar</button>
+  </div>
+</form></dialog>
+
+<!-- DIALOG OPERADOR -->
+<dialog id="dlgOp"><form method="dialog" onsubmit="salvarOperador(event)">
+  <div class="dh" id="oTit">Operador</div>
+  <div class="db">
+    <label class="f">Nome*<input id="oNome" required maxlength="100"></label>
+    <div class="row">
+      <label class="f" style="flex:1">Login*<input id="oLogin" required maxlength="40" autocomplete="off" placeholder="ex.: joao.silva"></label>
+      <label class="f" style="flex:1">Perfil<select id="oPerfil">
+        <option value="portaria">Portaria</option><option value="operador">Operador</option><option value="admin">Administrador</option></select></label>
+    </div>
+    <label class="f"><span id="oSenhaLbl">Senha inicial*</span><input id="oSenha" type="password" autocomplete="new-password" minlength="8"></label>
+    <small class="mut" id="oSenhaInfo">No primeiro acesso, o operador é obrigado a trocar a senha.</small>
+    <label class="chk" style="margin-top:10px"><input type="checkbox" id="oAtivo" checked> Ativo</label>
+    <div id="oMsg"></div>
+  </div>
+  <div class="df">
+    <button type="button" class="dang" id="oExcluir" onclick="excluirOperador()">Excluir</button><span class="sp"></span>
+    <button type="button" onclick="dlgOp.close()">Cancelar</button><button class="pri" type="submit">Salvar</button>
+  </div>
+</form></dialog>
+
+<!-- DIALOG TROCA DE SENHA -->
+<dialog id="dlgSenha"><form method="dialog" onsubmit="trocarSenha(event)">
+  <div class="dh">Trocar senha</div>
+  <div class="db">
+    <div id="sObrig" class="alerta hide" style="margin:0 0 12px">Por segurança, defina uma senha nova antes de continuar.</div>
+    <label class="f">Senha atual<input id="sAtual" type="password" required autocomplete="current-password"></label>
+    <label class="f">Nova senha (mín. 8 caracteres)<input id="sNova" type="password" required minlength="8" autocomplete="new-password"></label>
+    <label class="f">Repita a nova senha<input id="sNova2" type="password" required minlength="8" autocomplete="new-password"></label>
+    <div id="sMsg"></div>
+  </div>
+  <div class="df"><span class="sp"></span>
+    <button type="button" id="sCancelar" onclick="dlgSenha.close()">Cancelar</button><button class="pri" type="submit">Salvar</button>
+  </div>
+</form></dialog>
+
+<!-- DIALOG O QUE CHEGOU -->
+<dialog id="dlgBrutos" style="width:min(980px,96vw)">
+  <div class="dh row"><span id="bTit">O que chegou</span><span class="sp"></span>
+    <button type="button" onclick="carregarBrutos()">Atualizar</button><button type="button" onclick="dlgBrutos.close()">Fechar</button></div>
+  <div class="db">
+    <p class="mut" style="margin-top:0">Últimos dados que o facial enviou para o servidor (desde que o sistema foi iniciado) e o que foi feito com cada um.
+      Gere o evento no facial (abra a porta, passe o cartão…) e clique em Atualizar.</p>
+    <div id="bLista"></div>
+  </div>
+</dialog>
+
+<div id="toast"></div>
+<script src="app.js?v=20261216k"></script>
+</body>
+</html>

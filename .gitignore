@@ -1,0 +1,11 @@
+bin/
+obj/
+dados/
+*.db
+*.db-shm
+*.db-wal
+.vs/
+appsettings.Production.json
+appsettings.Local.json
+publicado/
+*.zip

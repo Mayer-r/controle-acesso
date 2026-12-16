@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Monitor de acessos</title>
+<style>
+:root{--bg:#0b1120;--card:#111a2e;--card2:#16213a;--tx:#e5e9f2;--mut:#8b97b1;--bd:#22304d;
+  --ok:#22c55e;--okbg:#0f2e1d;--err:#ef4444;--errbg:#3a1216;--warn:#f59e0b;--warnbg:#3a2a0b;--neu:#64748b}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:15px/1.4 system-ui,"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--tx);display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
+header h1{font-size:18px;margin:0 6px 0 0;white-space:nowrap}
+select,button{font:inherit;background:var(--card2);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:7px 12px;cursor:pointer}
+button.on{background:var(--destaque,#1e3a8a);border-color:var(--destaque,#3b82f6)}
+a.voltar{color:var(--mut);text-decoration:none;font-size:13px}
+.sp{flex:1}
+.cont{display:flex;gap:8px}
+.cont div{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:4px 12px;text-align:center;min-width:92px}
+.cont b{display:block;font-size:22px;line-height:1.2}
+.cont span{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.cont .ok b{color:var(--ok)}.cont .err b{color:var(--err)}.cont .warn b{color:var(--warn)}
+#relogio{font-size:22px;font-variant-numeric:tabular-nums;font-weight:600}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(360px,1fr);gap:16px;padding:16px 18px;min-height:0}
+/* destaque */
+#destaque{background:var(--card);border:1px solid var(--bd);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;min-height:0}
+#destaque .faixa{padding:14px 22px;font-size:30px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:var(--neu)}
+#destaque.ok .faixa{background:var(--ok);color:#052e16}
+#destaque.err .faixa{background:var(--err);color:#fff}
+#destaque.warn .faixa{background:var(--warn);color:#1f1300}
+#destaque .corpo{flex:1;display:flex;gap:24px;padding:24px;align-items:flex-start;min-height:0}
+.fotos{display:flex;gap:14px;align-items:flex-end;flex-shrink:0}
+.foto{position:relative}
+.foto img,.foto .ini{width:min(26vw,300px);aspect-ratio:4/5;object-fit:cover;border-radius:14px;background:var(--card2);display:block}
+.foto .ini{display:flex;align-items:center;justify-content:center;font-size:72px;font-weight:700;color:var(--mut)}
+.foto.cap img{width:min(14vw,170px)}
+.foto small{position:absolute;left:8px;bottom:8px;background:#000a;padding:2px 8px;border-radius:6px;font-size:12px}
+.info{min-width:0}
+.info .nome{font-size:clamp(26px,3.2vw,44px);font-weight:800;line-height:1.1;word-break:break-word}
+.info .linha{color:var(--mut);font-size:18px;margin-top:8px}
+.info .desc{font-size:22px;margin-top:18px}
+.info .quando{font-size:18px;margin-top:18px;color:var(--mut)}
+.info .quando b{color:var(--tx)}
+.aviso{margin-top:14px;padding:8px 12px;border-radius:8px;background:var(--warnbg);color:var(--warn);display:inline-block}
+.vazio{flex:1;display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:20px;text-align:center;padding:30px}
+/* lista */
+#lista{background:var(--card);border:1px solid var(--bd);border-radius:16px;overflow:auto;min-height:0}
+#lista h2{font-size:13px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin:0;padding:12px 16px;position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--bd);z-index:1}
+.item{display:flex;gap:12px;align-items:center;padding:10px 14px;border-left:5px solid var(--neu);border-bottom:1px solid var(--bd);cursor:pointer}
+.item:hover{background:var(--card2)}
+.item.ok{border-left-color:var(--ok)}.item.err{border-left-color:var(--err)}.item.warn{border-left-color:var(--warn)}
+.item.sel{background:var(--card2)}
+.item img,.item .mini{width:52px;height:52px;border-radius:50%;object-fit:cover;background:var(--card2);flex-shrink:0}
+.item .mini{display:flex;align-items:center;justify-content:center;color:var(--mut);font-weight:700}
+.item .t{flex:1;min-width:0}
+.item .n{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .d{color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .h{text-align:right;font-size:13px;color:var(--mut);white-space:nowrap}
+.item .h b{display:block;color:var(--tx);font-size:15px}
+.novo{animation:pisca 1.6s ease-out}
+@keyframes pisca{0%{background:#2b4a8a}100%{background:transparent}}
+#destaque.novo .corpo{animation:pisca 1.6s ease-out}
+#msg{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--errbg);color:#fecaca;border:1px solid var(--err);padding:10px 16px;border-radius:10px;display:none;z-index:9}
+@media (max-width:900px){main{grid-template-columns:1fr;overflow:auto}#destaque .corpo{flex-direction:column}.foto img,.foto .ini{width:60vw}}
+</style>
+</head>
+<body>
+<header>
+  <img id="mLogo" alt="" style="height:34px;max-width:150px;object-fit:contain;display:none">
+  <h1><span id="mNome"></span>Monitor de acessos</h1>
+  <select id="disp" title="Dispositivo"><option value="">Todos os dispositivos</option></select>
+  <div class="cont">
+    <div class="ok"><b id="cLib">0</b><span>liberados hoje</span></div>
+    <div class="err"><b id="cNeg">0</b><span>negados hoje</span></div>
+    <div class="warn"><b id="cAle">0</b><span>alertas de porta</span></div>
+  </div>
+  <span class="sp"></span>
+  <span id="relogio"></span>
+  <button id="btnSom" title="Bipe em acesso negado e alertas de porta">🔇 Som</button>
+  <button id="btnTela" title="Tela cheia">⛶</button>
+  <a class="voltar" href="/" target="_blank">Painel</a>
+</header>
+
+<main>
+  <section id="destaque"><div class="vazio">Aguardando acessos…</div></section>
+  <section id="lista"><h2>Acessos recentes</h2><div id="itens"></div></section>
+</main>
+<div id="msg"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const TIPOS_PESSOA = { morador: "Morador", funcionario: "Funcionário", prestador: "Prestador", visitante: "Visitante" };
+const FAIXA = { liberado: "Acesso liberado", negado: "Acesso negado", porta_forcada: "Porta forçada", porta_tempo: "Porta aberta muito tempo" };
+
+let eventos = [], ultimoId = null, selId = null, som = false, timer = null, carregando = false;
+
+function classe(e) {
+  if (e.categoria === "liberado" || e.liberado === true) return "ok";
+  if (e.categoria === "negado" || e.liberado === false || e.categoria === "porta_forcada") return "err";
+  if (e.categoria === "porta_tempo" || e.categoria === "remoto") return "warn";
+  return "";
+}
+const ehPorta = e => !e.nome && /^(porta_|remoto|botao)/.test(e.categoria || "");
+const titulo = e => e.nome || (ehPorta(e) ? "Porta" : e.cartaoNo ? (e.tagVeiculo ? "TAG " : "Cartão ") + e.cartaoNo : "—");
+const iniciais = n => (n || "?").split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join("") || "?";
+const hora = s => new Date(s).toLocaleTimeString("pt-BR");
+const dataHora = s => new Date(s).toLocaleString("pt-BR");
+
+function mostrarMsg(t) { const m = $("msg"); m.textContent = t; m.style.display = t ? "block" : "none"; }
+
+async function api(url) {
+  const r = await fetch(url, { cache: "no-store" });
+  if (r.status === 401) { location.href = "/"; throw new Error("login"); }
+  const d = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((d && d.erro) || "Erro HTTP " + r.status);
+  return d;
+}
+
+// ------------------------------------------------------------ render
+function fotoCadastro(e, grande) {
+  if (!e.temFoto && ehPorta(e)) return `<div class="${grande ? "ini" : "mini"}">🚪</div>`;
+  return e.temFoto
+    ? `<img src="/api/pessoas/${e.pessoaId}/foto" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'${grande ? "ini" : "mini"}',textContent:'${iniciais(e.nome)}'}))">`
+    : `<div class="${grande ? "ini" : "mini"}">${esc(iniciais(e.nome))}</div>`;
+}
+
+function renderDestaque(e, novo) {
+  const d = $("destaque");
+  if (!e) { d.className = ""; d.innerHTML = '<div class="vazio">Aguardando acessos…</div>'; return; }
+  const cls = classe(e);
+  d.className = cls + (novo ? " novo" : "");
+  const linha = [e.unidade, TIPOS_PESSOA[e.tipoPessoa] || e.tipoPessoa, e.regra ? "Regra: " + e.regra : null].filter(Boolean).map(esc).join(" · ");
+  const vencido = e.validoAte && new Date(e.validoAte) < new Date();
+  d.innerHTML = `
+    <div class="faixa">${esc(FAIXA[e.categoria] || e.descricao)}</div>
+    <div class="corpo">
+      <div class="fotos">
+        <div class="foto">${fotoCadastro(e, true)}${e.temFoto ? "<small>Cadastro</small>" : ""}</div>
+        ${e.temCaptura ? `<div class="foto cap"><img src="/api/eventos/${e.id}/captura" alt="" onerror="this.parentElement.remove()"><small>Capturada</small></div>` : ""}
+      </div>
+      <div class="info">
+        <div class="nome">${esc(e.nome) || (e.categoria === "negado" ? (e.cartaoNo ? "Cartão não identificado" : "Pessoa não identificada") : esc(titulo(e)))}</div>
+        ${linha ? `<div class="linha">${linha}</div>` : ""}
+        ${e.employeeNo ? `<div class="linha">ID ${esc(e.employeeNo)}</div>` : ""}
+        ${e.veiculos && e.veiculos.length ? `<div class="linha">🚗 ${e.veiculos.map(esc).join(" · ")}</div>` : ""}
+        ${e.cartaoNo ? `<div class="linha">💳 ${e.tagVeiculo ? "TAG" : "Cartão"} <b style="color:var(--tx)">${esc(e.cartaoNo)}</b>${e.tagVeiculo ? " · veículo " + esc(e.tagVeiculo) : ""}</div>` : ""}
+        <div class="desc">${esc(e.descricao)}</div>
+        <div class="quando"><b>${esc(e.dispositivoNome)}</b> · ${dataHora(e.dataHora)} · <span data-desde="${esc(e.dataHora)}"></span></div>
+        ${vencido ? `<div class="aviso">Cadastro vencido em ${dataHora(e.validoAte)}</div>` : ""}
+      </div>
+    </div>`;
+  atualizarDesde();
+}
+
+function itemHtml(e, novo) {
+  const img = e.temFoto ? fotoCadastro(e, false)
+    : e.temCaptura ? `<img src="/api/eventos/${e.id}/captura" alt="">` : fotoCadastro(e, false);
+  return `<div class="item ${classe(e)}${novo ? " novo" : ""}${e.id === selId ? " sel" : ""}" data-id="${e.id}">
+    ${img}
+    <div class="t"><div class="n">${esc(titulo(e))}</div><div class="d">${esc(e.descricao)}${e.unidade ? " · " + esc(e.unidade) : ""}${e.cartaoNo ? " · 💳 " + esc(e.cartaoNo) : ""}</div></div>
+    <div class="h"><b>${hora(e.dataHora)}</b>${esc(e.dispositivoNome)}</div></div>`;
+}
+
+function renderLista(novosIds) {
+  $("itens").innerHTML = eventos.slice().reverse().map(e => itemHtml(e, novosIds && novosIds.has(e.id))).join("")
+    || '<div class="vazio" style="font-size:15px">Nenhum acesso ainda.</div>';
+}
+
+$("itens").addEventListener("click", ev => {
+  const it = ev.target.closest(".item");
+  if (!it) return;
+  selId = +it.dataset.id;
+  renderDestaque(eventos.find(e => e.id === selId), false);
+  document.querySelectorAll(".item").forEach(x => x.classList.toggle("sel", +x.dataset.id === selId));
+});
+
+function atualizarDesde() {
+  document.querySelectorAll("[data-desde]").forEach(el => {
+    const s = Math.max(0, Math.round((Date.now() - new Date(el.dataset.desde)) / 1000));
+    el.textContent = s < 60 ? `há ${s} s` : s < 3600 ? `há ${Math.floor(s / 60)} min` : `há ${Math.floor(s / 3600)} h`;
+  });
+}
+
+// ------------------------------------------------------------ dados
+async function buscar() {
+  if (carregando) return;
+  carregando = true;
+  try {
+    const disp = $("disp").value;
+    const q = new URLSearchParams();
+    if (ultimoId != null) q.set("desdeId", ultimoId);
+    if (disp) q.set("dispositivoId", disp);
+    const r = await api("/api/monitor?" + q);
+    mostrarMsg("");
+    $("cLib").textContent = r.resumo.liberados;
+    $("cNeg").textContent = r.resumo.negados;
+    $("cAle").textContent = r.resumo.alertas;
+
+    const primeira = ultimoId == null;
+    if (r.eventos.length) {
+      eventos = eventos.concat(r.eventos).slice(-60);
+      ultimoId = r.eventos[r.eventos.length - 1].id;
+      const novos = primeira ? null : new Set(r.eventos.map(e => e.id));
+      const ultimo = r.eventos[r.eventos.length - 1];
+      selId = ultimo.id;
+      renderDestaque(ultimo, !primeira);
+      renderLista(novos);
+      if (!primeira && som && r.eventos.some(e => classe(e) === "err" || e.categoria === "porta_tempo")) bipe();
+    } else if (primeira) {
+      ultimoId = 0;
+      renderDestaque(null);
+      renderLista();
+    }
+  } catch (e) {
+    if (e.message !== "login") mostrarMsg(/troque sua senha/i.test(e.message)
+      ? "Troque sua senha no Painel antes de usar o Monitor." : "Sem conexão com o servidor: " + e.message);
+  } finally { carregando = false; }
+}
+
+function reiniciar() {
+  eventos = []; ultimoId = null; selId = null;
+  clearInterval(timer);
+  buscar();
+  timer = setInterval(buscar, 2000);
+}
+
+async function carregarDispositivos() {
+  try {
+    const l = await api("/api/dispositivos");
+    $("disp").insertAdjacentHTML("beforeend", l.map(d => `<option value="${d.id}">${esc(d.nome)}</option>`).join(""));
+    const salvo = localStorage.getItem("monitor.disp");
+    if (salvo && l.some(d => String(d.id) === salvo)) $("disp").value = salvo;
+  } catch { /* segue com "todos" */ }
+}
+
+$("disp").addEventListener("change", () => {
+  try { localStorage.setItem("monitor.disp", $("disp").value); } catch { }
+  reiniciar();
+});
+
+// ------------------------------------------------------------ som, relógio, tela cheia
+let audio = null;
+function bipe() {
+  try {
+    audio = audio || new AudioContext();
+    [0, 0.25].forEach(t => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.type = "square"; o.frequency.value = 880;
+      g.gain.setValueAtTime(0.15, audio.currentTime + t);
+      g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + t + 0.18);
+      o.connect(g).connect(audio.destination);
+      o.start(audio.currentTime + t); o.stop(audio.currentTime + t + 0.2);
+    });
+  } catch { }
+}
+$("btnSom").addEventListener("click", () => {
+  som = !som;
+  $("btnSom").textContent = som ? "🔊 Som" : "🔇 Som";
+  $("btnSom").classList.toggle("on", som);
+  try { localStorage.setItem("monitor.som", som ? "1" : ""); } catch { }
+  if (som) bipe();   // o navegador só libera áudio depois de um clique
+});
+$("btnTela").addEventListener("click", () => {
+  if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => { });
+});
+setInterval(() => { $("relogio").textContent = new Date().toLocaleTimeString("pt-BR"); atualizarDesde(); }, 1000);
+$("relogio").textContent = new Date().toLocaleTimeString("pt-BR");
+
+(async () => {
+  try {
+    const c = await api("/api/aparencia");
+    if (c.temLogo) { $("mLogo").src = `/api/aparencia/logo?v=${c.versao}`; $("mLogo").style.display = "block"; }
+    $("mNome").textContent = c.nome + " · ";
+    document.title = "Monitor · " + c.nome;
+    document.documentElement.style.setProperty("--destaque", c.corPrimaria);
+  } catch { }
+  await carregarDispositivos(); reiniciar();
+})();
+</script>
+</body>
+</html>
